@@ -3,32 +3,122 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mini Search Engine</title>
+<title>Search Engine</title>
 <style>
-  body { font-family: Arial, sans-serif; max-width: 640px; margin: 60px auto; padding: 0 16px; color: #222; }
-  h1 { text-align: center; font-weight: normal; }
+  body { font-family: Arial, sans-serif; max-width: 680px; margin: 50px auto; padding: 0 16px; color: #222; background: #fff; }
+  h1 { text-align: center; font-weight: normal; margin-bottom: 4px; }
+  .subtitle { text-align: center; color: #777; font-size: 14px; margin: 0 0 18px; }
+
+  .stats { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
+  .stat { border: 1px solid #ddd; border-radius: 6px; padding: 8px 14px; text-align: center; min-width: 90px; }
+  .stat b { display: block; font-size: 20px; color: #1a0dab; }
+  .stat span { font-size: 12px; color: #777; }
+
   form { display: flex; gap: 8px; }
   input { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #aaa; border-radius: 4px; }
-  button { padding: 10px 18px; font-size: 16px; cursor: pointer; }
-  .info { color: #777; font-size: 14px; margin: 16px 0; }
-  .result { margin-bottom: 18px; }
+  button { padding: 10px 18px; font-size: 16px; cursor: pointer; border: 1px solid #aaa; border-radius: 4px; background: #f5f5f5; }
+
+  .examples { margin-top: 10px; font-size: 13px; color: #777; }
+  .chip { display: inline-block; border: 1px solid #ccc; border-radius: 14px; padding: 3px 10px; margin: 4px 4px 0 0; cursor: pointer; color: #444; }
+  .chip:hover { background: #f0f0f0; }
+
+  .info { color: #777; font-size: 14px; margin: 22px 0 12px; }
+  .result { padding: 12px 0; border-bottom: 1px solid #eee; }
   .name { color: #1a0dab; font-size: 18px; }
-  .score { color: #070; font-size: 13px; }
-  .snippet { color: #555; font-size: 14px; }
+  .scoreline { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; color: #070; }
+  .bar { height: 6px; background: #eee; border-radius: 3px; width: 160px; }
+  .fill { height: 6px; background: #3a9a3a; border-radius: 3px; }
+  .snippet { color: #555; font-size: 14px; line-height: 1.4; }
+  mark { background: #fff2a8; }
+
+  footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid #eee; font-size: 13px; color: #888; }
+  footer .files { margin-top: 6px; }
 </style>
 </head>
 <body>
-  <h1>Mini Search Engine</h1>
+  <h1>Search Engine</h1>
+  <p class="subtitle">Inverted index on an AVL tree, ranked with TF-IDF, top 5 picked by a min-heap</p>
+
+  <div class="stats">
+    <div class="stat"><b id="docs">-</b><span>documents</span></div>
+    <div class="stat"><b id="terms">-</b><span>unique terms</span></div>
+    <div class="stat"><b id="height">-</b><span>AVL height</span></div>
+    <div class="stat"><b id="build">-</b><span>ms to index</span></div>
+  </div>
 
   <form onsubmit="doSearch(); return false;">
-    <input id="query" placeholder="e.g. machine learning" autofocus>
+    <input id="query" placeholder="Type some keywords..." autofocus>
     <button>Search</button>
   </form>
+
+  <div class="examples">
+    Try:
+    <span class="chip" onclick="tryQuery(this)">machine learning</span>
+    <span class="chip" onclick="tryQuery(this)">pakistan floods</span>
+    <span class="chip" onclick="tryQuery(this)">data structures tree</span>
+    <span class="chip" onclick="tryQuery(this)">space telescopes</span>
+    <span class="chip" onclick="tryQuery(this)">zebra</span>
+  </div>
 
   <div class="info" id="info"></div>
   <div id="results"></div>
 
+  <footer>
+    Pipeline: Tokenizer &gt; AVL tree + linked lists &gt; TF-IDF ranker &gt; min-heap (K = 5)
+    <div class="files" id="files"></div>
+  </footer>
+
 <script>
+var STOP_WORDS = ["the","a","an","is","and","or","of","to","in","it","on","for","with","as","at",
+                  "by","be","this","that","are","was","were","from","has","have","but","not","they","its","can"];
+
+// loads the index numbers and the list of documents from the C++ program
+function loadStats() {
+  fetch("/api/stats")
+    .then(function (res) { return res.json(); })
+    .then(function (s) {
+      document.getElementById("docs").textContent = s.docs;
+      document.getElementById("terms").textContent = s.terms;
+      document.getElementById("height").textContent = s.height;
+      document.getElementById("build").textContent = s.build.toFixed(1);
+      document.getElementById("files").textContent = "Indexed files: " + s.files.join(", ");
+    });
+}
+
+// fills the search box with an example and searches it
+function tryQuery(chip) {
+  document.getElementById("query").value = chip.textContent;
+  doSearch();
+}
+
+// same cleaning as our C++ tokenizer, used only to highlight words on the page
+function queryWords(query) {
+  var words = query.toLowerCase().replace(/[^a-z]+/g, " ").trim().split(" ");
+  return words.filter(function (w) { return w !== "" && STOP_WORDS.indexOf(w) === -1; });
+}
+
+// makes text safe to put inside HTML
+function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// cuts about 200 characters around the first matching word and highlights the query words
+function makeSnippet(text, words) {
+  var lower = text.toLowerCase();
+  var start = 0;
+  for (var i = 0; i < words.length; i++) {
+    var pos = lower.search(new RegExp("\\b" + words[i] + "\\b"));
+    if (pos !== -1) { start = Math.max(0, pos - 60); break; }
+  }
+  var piece = text.substr(start, 200);
+  var html = (start > 0 ? "..." : "") + escapeHtml(piece) + (start + 200 < text.length ? "..." : "");
+
+  for (var j = 0; j < words.length; j++) {
+    html = html.replace(new RegExp("\\b(" + words[j] + ")\\b", "gi"), "<mark>$1</mark>");
+  }
+  return html;
+}
+
 // sends the query to server.py, which runs our C++ program, then shows the results
 function doSearch() {
   var query = document.getElementById("query").value.trim();
@@ -36,8 +126,9 @@ function doSearch() {
   var box = document.getElementById("results");
   box.innerHTML = "";
 
-  if (query === "") {
-    info.textContent = "Please type a query.";
+  var words = queryWords(query);
+  if (words.length === 0) {
+    info.textContent = "Please type some keywords (stop words like 'the' or 'and' are ignored).";
     return;
   }
 
@@ -45,24 +136,28 @@ function doSearch() {
     .then(function (res) { return res.json(); })
     .then(function (data) {
       if (data.results.length === 0) {
-        info.textContent = "No results found.";
+        info.textContent = "No results found for \"" + query + "\".";
         return;
       }
-      info.textContent = "Top " + data.results.length + " results (" + data.time_ms + " ms)";
+      info.textContent = "Top " + data.results.length + " results in " + data.time_ms + " ms";
 
+      var best = data.results[0].score;
       for (var i = 0; i < data.results.length; i++) {
         var r = data.results[i];
+        var percent = Math.round(r.score / best * 100);
         var div = document.createElement("div");
         div.className = "result";
         div.innerHTML =
-          '<div class="name">' + (i + 1) + ". " + r.name + "</div>" +
-          '<div class="score">score: ' + r.score.toFixed(2) + "</div>" +
-          '<div class="snippet"></div>';
-        div.querySelector(".snippet").textContent = r.snippet;   // textContent = safe, no HTML injection
+          '<div class="name">' + (i + 1) + ". " + escapeHtml(r.name) + "</div>" +
+          '<div class="scoreline"><div class="bar"><div class="fill" style="width:' + percent + '%"></div></div>' +
+          "score " + r.score.toFixed(2) + "</div>" +
+          '<div class="snippet">' + makeSnippet(r.text, words) + "</div>";
         box.appendChild(div);
       }
     });
 }
+
+loadStats();
 </script>
 </body>
 </html>

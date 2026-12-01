@@ -5,6 +5,7 @@
 //
 // Run normally:            ./search
 // One-shot (used by web):  ./search --query "machine learning"
+//                          ./search --stats
 
 #include <iostream>
 #include <iomanip>
@@ -105,15 +106,23 @@ int main(int argc, char* argv[]) {
     buildIndex();
     double buildMs = msSince(start);
 
-    // one-shot mode used by frontend/server.py
+    // one-shot modes used by frontend/server.py
     if (argc == 3 && string(argv[1]) == "--query") {
         queryMode(argv[2]);
         clearIndex();
         return 0;
     }
+    if (argc == 2 && string(argv[1]) == "--stats") {
+        cout << "DOCS\t" << totalDocs << endl;
+        cout << "TERMS\t" << uniqueTermCount() << endl;
+        cout << "HEIGHT\t" << indexHeight() << endl;
+        cout << "BUILD\t" << fixed << setprecision(3) << buildMs << endl;
+        clearIndex();
+        return 0;
+    }
 
     cout << "==============================" << endl;
-    cout << "      MINI SEARCH ENGINE" << endl;
+    cout << "        SEARCH ENGINE" << endl;
     cout << "==============================" << endl;
 
     if (totalDocs == 0) {

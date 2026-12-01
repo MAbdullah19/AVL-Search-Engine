@@ -1,4 +1,4 @@
-# Makefile for the Mini Search Engine
+# Makefile for the Search Engine
 # On Windows (MinGW) run:  mingw32-make
 # On Linux / macOS run:    make
 
