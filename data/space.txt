@@ -1,0 +1,1 @@
+Space exploration began when the first satellite was launched in 1957. Since then humans have walked on the Moon, and robotic rovers have explored Mars. Telescopes in space study distant galaxies and stars. Rockets need enormous energy to escape the gravity of the Earth. Scientists now use machine learning to analyse the huge amount of data sent back by space telescopes.

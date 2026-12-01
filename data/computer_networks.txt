@@ -1,0 +1,1 @@
+A computer network connects devices so they can share data. The internet is a network of networks that uses the TCP/IP protocol. Data is split into packets, and routers forward each packet toward its destination using routing algorithms. DNS translates a website name into an IP address. Network security protects data from attackers using encryption and firewalls.
